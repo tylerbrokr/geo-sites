@@ -136,7 +136,7 @@ export function initials(name: string | null | undefined): string {
   const words = (name ?? "")
     .replace(/[^\p{L}\p{N}\s'-]/gu, " ")
     .split(/\s+/)
-    .filter((w) => w && !/^(pa|llc|inc|realtor|team|group|the)$/i.test(w));
+    .filter((w) => /^[\p{L}\p{N}]/u.test(w) && !/^(pa|llc|inc|realtor|team|group|the)$/i.test(w));
   if (!words.length) return "";
   const first = words[0][0];
   const last = words.length > 1 ? words[words.length - 1][0] : "";
