@@ -5,7 +5,7 @@ import { headers } from "next/headers";
 import { resolveHost } from "@/lib/resolve-host";
 import { getPlatformSetting, getProfile, getSiteCopy, listAreas, listPosts, getPositioning } from "@/lib/queries";
 import { processPath } from "@/lib/positioning";
-import { readableForeground } from "@/lib/utils";
+import { readableForeground, readableOnWhite } from "@/lib/utils";
 import SiteHeader from "@/app/components/SiteHeader";
 import SiteFooter from "@/app/components/SiteFooter";
 
@@ -46,6 +46,7 @@ export async function generateMetadata(): Promise<Metadata> {
     description: copy?.meta_description || copy?.tagline || undefined,
     openGraph: { siteName, images: ogImage ? [ogImage] : undefined },
     twitter: { card: "summary_large_image" },
+    icons: { icon: [{ url: "/favicon.svg", type: "image/svg+xml" }] },
     verification,
   };
 }
@@ -55,7 +56,10 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const resolved = await resolveHost(host);
 
   let brandPrimary = "#1a1a1a";
-  let brandAccent = "#c9a96e";
+  // Accent and primary are printed as text on the white page (labels, the
+  // header phone number, hover links), so both are passed through
+  // readableOnWhite: a color that is too light is darkened until it reads.
+  let brandAccent = readableOnWhite("#c9a96e");
   let brandOnPrimary = "#fff";
 
   let profile = null;
@@ -74,10 +78,10 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     const href = processPath(positioning);
     if (href && positioning?.process_name) processLink = { href, label: positioning.process_name.trim() };
     if (profile?.primary_color) {
-      brandPrimary = profile.primary_color;
-      brandOnPrimary = readableForeground(profile.primary_color);
+      brandPrimary = readableOnWhite(profile.primary_color);
+      brandOnPrimary = readableForeground(brandPrimary);
     }
-    if (profile?.accent_color) brandAccent = profile.accent_color;
+    if (profile?.accent_color) brandAccent = readableOnWhite(profile.accent_color, brandAccent);
   }
 
   return (

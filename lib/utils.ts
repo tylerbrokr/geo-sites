@@ -96,3 +96,49 @@ export function publicEmail(raw: string | null | undefined): string | null {
   const v = (raw ?? "").trim();
   return /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]{2,}$/.test(v) ? v : null;
 }
+
+// WCAG relative luminance of a #rrggbb color (0 = black, 1 = white).
+function luminance(hex: string): number {
+  const h = hex.replace("#", "");
+  const ch = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+  const lin = ch.map((c) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)));
+  return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+}
+
+/** Contrast ratio of a color against white (1 to 21). */
+export function contrastOnWhite(hex: string): number {
+  return 1.05 / (luminance(hex) + 0.05);
+}
+
+/**
+ * A brand color used as TEXT on the white page must stay readable. If it is
+ * too light (below 4.5:1 against white, the WCAG minimum), darken it step by
+ * step, keeping its hue, until it passes. A near-white accent becomes a dark
+ * gray instead of disappearing. Bad input falls back to `fallback`.
+ */
+export function readableOnWhite(hex: string | null | undefined, fallback = "#1a1a1a"): string {
+  const raw = (hex ?? "").trim();
+  let h = raw.replace("#", "");
+  if (/^[0-9a-f]{3}$/i.test(h)) h = h.split("").map((c) => c + c).join("");
+  if (!/^[0-9a-f]{6}$/i.test(h)) return fallback;
+  let rgb = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const toHex = (c: number[]) => "#" + c.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("");
+  let out = toHex(rgb);
+  for (let i = 0; i < 40 && contrastOnWhite(out) < 4.5; i++) {
+    rgb = rgb.map((v) => v * 0.92);
+    out = toHex(rgb);
+  }
+  return out;
+}
+
+/** Up to two initials from a display name, for the browser-tab icon. */
+export function initials(name: string | null | undefined): string {
+  const words = (name ?? "")
+    .replace(/[^\p{L}\p{N}\s'-]/gu, " ")
+    .split(/\s+/)
+    .filter((w) => w && !/^(pa|llc|inc|realtor|team|group|the)$/i.test(w));
+  if (!words.length) return "";
+  const first = words[0][0];
+  const last = words.length > 1 ? words[words.length - 1][0] : "";
+  return (first + last).toUpperCase();
+}
