@@ -23,11 +23,16 @@ export function middleware(req: NextRequest, event: NextFetchEvent) {
   const url = req.nextUrl;
   const host = (req.headers.get("x-forwarded-host") || req.headers.get("host") || "").split(":")[0].toLowerCase();
 
+  // Browsers ask for /favicon.ico on their own. Send them to the generated
+  // per-agent icon (app/favicon.svg) instead of a 404.
+  if (url.pathname === "/favicon.ico") {
+    return NextResponse.redirect(new URL("/favicon.svg", req.url), 308);
+  }
+
   // Skip Next internals + the revalidate webhook.
   if (
     url.pathname.startsWith("/_next") ||
-    url.pathname.startsWith("/api/revalidate") ||
-    url.pathname === "/favicon.ico"
+    url.pathname.startsWith("/api/revalidate")
   ) {
     return NextResponse.next();
   }
@@ -60,5 +65,5 @@ export function middleware(req: NextRequest, event: NextFetchEvent) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!_next/static|_next/image).*)"],
 };
