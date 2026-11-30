@@ -1,6 +1,6 @@
 import { NextFetchEvent, NextRequest, NextResponse } from "next/server";
 import { classifyVisit } from "./lib/visit-log";
-import { sitePath } from "./lib/site-path";
+import { sitePath, VALID_HOST } from "./lib/site-path";
 import { isKnownHost } from "./lib/known-hosts";
 
 const PARENT = (process.env.NEXT_PUBLIC_SITES_PARENT_DOMAIN || "sites.geoemployee.com").toLowerCase();
@@ -17,8 +17,9 @@ const PARENT = (process.env.NEXT_PUBLIC_SITES_PARENT_DOMAIN || "sites.geoemploye
  *    Because EVERY request is rewritten, a visitor asking for /sites/<other
  *    host>/... directly lands on /sites/<their host>/sites/... and gets a
  *    404: one site can never be served on another site's host.
- *    Addresses no page can match, and hosts that aren't a live site, get a
- *    plain 404 here without rendering, so they never fill the page cache.
+ *    Hosts that aren't a live site get a plain 404 here without rendering.
+ *    Addresses no page can match go to the site's 404 page, which is never
+ *    cached. Either way junk requests never fill the page cache.
  *
  * 3. Proof log. A request from an AI crawler, a search crawler, or a person
  *    an AI assistant or search engine sent here is recorded in site_visits
@@ -63,10 +64,14 @@ export async function middleware(req: NextRequest, event: NextFetchEvent) {
     );
   }
 
-  const path = sitePath(host, url.pathname, url.searchParams.get("page"));
-  if (!path || !(await isKnownHost(host, (p) => event.waitUntil(p)))) {
+  // A host that isn't a live site: plain 404, nothing rendered.
+  if (!VALID_HOST.test(host) || !(await isKnownHost(host, (p) => event.waitUntil(p)))) {
     return new NextResponse("Not found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
   }
+
+  // An address no page can match: the site's own 404 page, rendered fresh
+  // and never cached (app/sites/[host]/missing).
+  const path = sitePath(host, url.pathname, url.searchParams.get("page")) ?? `/sites/${host}/missing`;
 
   const target = req.nextUrl.clone();
   target.pathname = path;

@@ -60,10 +60,9 @@ export type SiteBundle = {
   bingCode: string | null;
 };
 
-// Retries: supabase-js (2.110, see package-lock.json) already retries a read
-// that failed to connect, or got a 503/520, three times (1 s, 2 s, 4 s
-// apart) before giving up, so a short blip is ridden out without adding a
-// second retry loop here. Only then does failIfTransient throw.
+// Retries and the time limit live in lib/supabase.ts (fetchWithDeadline):
+// one quick retry for a failed connection, at most 4 s per query. Only
+// then does failIfTransient throw.
 
 function cached<A extends unknown[], R>(host: string, key: string, fn: (...args: A) => Promise<R>) {
   return unstable_cache(fn, [key, host], {
@@ -72,7 +71,28 @@ function cached<A extends unknown[], R>(host: string, key: string, fn: (...args:
   });
 }
 
+// After a failed load, the same host fails fast for a few seconds instead
+// of waiting on Supabase again (Next can render a failing page twice, and a
+// visitor shouldn't wait twice). Cleared on the next success.
+const FAIL_FAST_MS = 5_000;
+const recentFailures = new Map<string, number>();
+
 async function loadBundle(host: string): Promise<SiteBundle | null> {
+  const failedAt = recentFailures.get(host);
+  if (failedAt && Date.now() - failedAt < FAIL_FAST_MS) {
+    throw new Error("Supabase unavailable: failed moments ago");
+  }
+  try {
+    const bundle = await loadBundleNow(host);
+    recentFailures.delete(host);
+    return bundle;
+  } catch (e) {
+    recentFailures.set(host, Date.now());
+    throw e;
+  }
+}
+
+async function loadBundleNow(host: string): Promise<SiteBundle | null> {
   const resolved = await resolveHost(host);
   if (!resolved) return null;
   const id = resolved.clientId;

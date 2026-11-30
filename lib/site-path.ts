@@ -8,9 +8,13 @@ const TOP_LEVEL = new Set(["about", "blog", "process", "sitemap.xml", "robots.tx
 const SECTIONS = new Set(["blog", "areas", "process"]);
 // IndexNow key file: /<key>.txt, key is 8-128 letters, digits or dashes.
 const INDEXNOW_FILE = /^[A-Za-z0-9-]{8,128}\.txt$/;
-// The blog index never has this many pages; anything higher is a 404
-// without rendering, so random page numbers can't fill the cache.
-const MAX_BLOG_PAGE = 500;
+// The blog index never has this many pages (20 posts each); anything higher
+// is a 404 without rendering, so random page numbers can't fill the cache.
+const MAX_BLOG_PAGE = 50;
+// Post, area and process slugs are made of lowercase letters, digits and
+// dashes (the longest live one is 80 characters). Anything else can't be a
+// page, so it is a 404 without rendering.
+const SLUG = /^[a-z0-9-]{1,120}$/;
 
 export const VALID_HOST = /^[a-z0-9.-]{1,253}$/;
 
@@ -39,7 +43,7 @@ export function sitePath(host: string, pathname: string, pageParam: string | nul
     return TOP_LEVEL.has(first) || INDEXNOW_FILE.test(first) ? base + pathname : null;
   }
 
-  if (parts.length === 2 && SECTIONS.has(parts[0])) return base + pathname;
+  if (parts.length === 2 && SECTIONS.has(parts[0]) && SLUG.test(parts[1])) return base + pathname;
   return null;
 }
 

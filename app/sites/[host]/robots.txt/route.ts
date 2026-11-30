@@ -10,9 +10,10 @@ export const dynamic = "force-dynamic";
 export async function GET(_req: Request, { params }: { params: Promise<{ host: string }> }) {
   // Fall back to the request host so the Sitemap line always names THIS
   // site. It used to fall back to a fixed parent domain, which sent every
-  // crawler to a sitemap that doesn't exist.
+  // crawler to a sitemap that doesn't exist. robots.txt must never fail, so
+  // the same fallback covers Supabase being unreachable.
   const { host } = await params;
-  const resolved = await getSiteBundle(host);
+  const resolved = await getSiteBundle(host).catch(() => null);
   const hostname = resolved ? canonicalHost(resolved.site) : host;
 
   // Search/answer bots (OAI-SearchBot, Claude-SearchBot, PerplexityBot) are

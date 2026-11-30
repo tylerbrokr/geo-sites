@@ -19,12 +19,14 @@ test("sitePath pages the blog index", () => {
   assert.equal(sitePath("a.com", "/blog", "1"), "/sites/a.com/blog");
   assert.equal(sitePath("a.com", "/blog", "abc"), "/sites/a.com/blog");
   assert.equal(sitePath("a.com", "/blog", "2"), "/sites/a.com/blog-page/2");
-  assert.equal(sitePath("a.com", "/blog", "501"), null);
+  assert.equal(sitePath("a.com", "/blog", "50"), "/sites/a.com/blog-page/50");
+  assert.equal(sitePath("a.com", "/blog", "51"), null);
 });
 
 test("sitePath returns null (plain 404) for anything no page can match", () => {
   for (const p of ["/nope", "/areas", "/a/b/c", "/blog/x/y", "/blog-page/2", "/api/other", "/sites/b.com/about",
-    "/about/", "//about", "/short.txt", "/robots.txt/x"]) {
+    "/about/", "//about", "/short.txt", "/robots.txt/x", "/blog/Upper-Case", "/areas/a_b", "/blog/%20x",
+    "/process/" + "a".repeat(121)]) {
     assert.equal(sitePath("a.com", p, null), null, p);
   }
   assert.equal(sitePath("a/../b", "/", null), null);
