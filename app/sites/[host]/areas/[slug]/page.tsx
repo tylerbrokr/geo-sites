@@ -1,20 +1,20 @@
-import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { resolveHost, canonicalHost } from "@/lib/resolve-host";
-import { getProfile, getArea, getAreaFacts, listPosts } from "@/lib/queries";
+import { canonicalHost } from "@/lib/resolve-host";
+import { getCachedArea, getCachedAreaFacts, getSiteBundle } from "@/lib/site-data";
 
-export const runtime = "edge";
+type Props = { params: Promise<{ host: string; slug: string }> };
 
-type Props = { params: Promise<{ slug: string }> };
+export async function generateStaticParams() {
+  return [];
+}
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { slug } = await params;
-  const host = (await headers()).get("x-resolved-host");
-  const resolved = await resolveHost(host);
+  const { host, slug } = await params;
+  const resolved = await getSiteBundle(host);
   if (!resolved) return {};
-  const area = await getArea(resolved.clientId, slug);
+  const area = await getCachedArea(host, resolved.clientId, slug);
   if (!area) return {};
   const canonical = "https://" + canonicalHost(resolved.site) + "/areas/" + slug;
   return {
@@ -26,19 +26,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function AreaPage({ params }: Props) {
-  const { slug } = await params;
-  const host = (await headers()).get("x-resolved-host");
-  const resolved = await resolveHost(host);
+  const { host, slug } = await params;
+  const resolved = await getSiteBundle(host);
   if (!resolved) notFound();
 
-  const [area, profile, recentPosts] = await Promise.all([
-    getArea(resolved.clientId, slug),
-    getProfile(resolved.clientId),
-    listPosts(resolved.clientId, 20),
-  ]);
+  const profile = resolved.profile;
+  const recentPosts = resolved.posts.slice(0, 20);
+  const area = await getCachedArea(host, resolved.clientId, slug);
   if (!area) notFound();
 
-  const facts = await getAreaFacts(area.geo_id);
+  const facts = await getCachedAreaFacts(host, area.geo_id);
   // For a neighborhood the figures describe its parent city.
   const factsPlace = facts.place
     ? facts.place.geo_type === "county"

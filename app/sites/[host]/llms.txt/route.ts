@@ -1,15 +1,21 @@
-import { headers } from "next/headers";
-import { resolveHost, canonicalHost } from "@/lib/resolve-host";
-import { getProfile, getSiteCopy, listAreas, listPosts, getPositioning } from "@/lib/queries";
+import { canonicalHost } from "@/lib/resolve-host";
+import { getSiteBundle } from "@/lib/site-data";
 import { processPath } from "@/lib/positioning";
 import { formatPhoneUs, publicEmail } from "@/lib/utils";
 import { profileLinks } from "@/lib/entity";
 
-export const runtime = "edge";
+// Cached like the pages (see app/sites/[host]/layout.tsx). Keep equal to
+// SITE_REVALIDATE_SECONDS in lib/site-data.ts.
+export const dynamic = "force-static";
+export const revalidate = 300;
 
-export async function GET() {
-  const host = (await headers()).get("x-resolved-host");
-  const resolved = await resolveHost(host);
+export async function generateStaticParams() {
+  return [];
+}
+
+export async function GET(_req: Request, { params }: { params: Promise<{ host: string }> }) {
+  const { host } = await params;
+  const resolved = await getSiteBundle(host);
 
   if (!resolved) {
     return new Response("Not found", { status: 404 });
@@ -17,13 +23,8 @@ export async function GET() {
 
   const hostname = canonicalHost(resolved.site);
 
-  const [profile, copy, areas, posts, positioning] = await Promise.all([
-    getProfile(resolved.clientId),
-    getSiteCopy(resolved.clientId),
-    listAreas(resolved.clientId),
-    listPosts(resolved.clientId, 10),
-    getPositioning(resolved.clientId),
-  ]);
+  const { profile, copy, areas, positioning } = resolved;
+  const posts = resolved.posts.slice(0, 10);
 
   const agentName =
     resolved.site.agent_display_name ||

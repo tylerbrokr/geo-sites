@@ -1,21 +1,25 @@
-import { headers } from "next/headers";
-import { resolveHost } from "@/lib/resolve-host";
-import { getProfile } from "@/lib/queries";
+import { getSiteBundle } from "@/lib/site-data";
 import { initials, readableOnWhite, readableForeground } from "@/lib/utils";
 
-export const runtime = "edge";
+// Cached like the pages (see app/sites/[host]/layout.tsx). Keep equal to
+// SITE_REVALIDATE_SECONDS in lib/site-data.ts.
+export const dynamic = "force-static";
+export const revalidate = 300;
+
+export async function generateStaticParams() {
+  return [];
+}
 
 // The browser-tab icon: the agent's initials on their brand color. Generated
 // per site so every agent gets their own icon with no upload step.
-export async function GET() {
-  const h = await headers();
-  const host = h.get("x-resolved-host") || h.get("x-forwarded-host") || h.get("host");
-  const resolved = await resolveHost(host);
+export async function GET(_req: Request, { params }: { params: Promise<{ host: string }> }) {
+  const { host } = await params;
+  const resolved = await getSiteBundle(host);
 
   let bg = "#1a1a1a";
   let letters = "";
   if (resolved) {
-    const profile = await getProfile(resolved.clientId);
+    const profile = resolved.profile;
     if (profile?.primary_color) bg = readableOnWhite(profile.primary_color);
     letters = initials(resolved.site.agent_display_name || profile?.business_name || "");
   }

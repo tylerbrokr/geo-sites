@@ -1,9 +1,15 @@
-import { headers } from "next/headers";
-import { resolveHost, canonicalHost } from "@/lib/resolve-host";
-import { listPosts, listAreas, getPositioning } from "@/lib/queries";
+import { canonicalHost } from "@/lib/resolve-host";
+import { getSiteBundle } from "@/lib/site-data";
 import { processPath } from "@/lib/positioning";
 
-export const runtime = "edge";
+// Cached like the pages (see app/sites/[host]/layout.tsx). Keep equal to
+// SITE_REVALIDATE_SECONDS in lib/site-data.ts.
+export const dynamic = "force-static";
+export const revalidate = 300;
+
+export async function generateStaticParams() {
+  return [];
+}
 
 type SitemapUrl = {
   loc: string;
@@ -12,20 +18,16 @@ type SitemapUrl = {
   priority: string;
 };
 
-export async function GET() {
-  const host = (await headers()).get("x-resolved-host");
-  const resolved = await resolveHost(host);
+export async function GET(_req: Request, { params }: { params: Promise<{ host: string }> }) {
+  const { host } = await params;
+  const resolved = await getSiteBundle(host);
 
   if (!resolved) {
     return new Response("Not found", { status: 404 });
   }
 
   const hostname = canonicalHost(resolved.site);
-  const [posts, areas, positioning] = await Promise.all([
-    listPosts(resolved.clientId, 100),
-    listAreas(resolved.clientId),
-    getPositioning(resolved.clientId),
-  ]);
+  const { posts, areas, positioning } = resolved;
   const specialty = processPath(positioning);
 
   const allUrls: SitemapUrl[] = [

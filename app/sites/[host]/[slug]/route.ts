@@ -1,7 +1,13 @@
-import { headers } from "next/headers";
-import { resolveHost } from "@/lib/resolve-host";
+import { getSiteBundle } from "@/lib/site-data";
 
-export const runtime = "edge";
+// Cached like the pages (see app/sites/[host]/layout.tsx). Keep equal to
+// SITE_REVALIDATE_SECONDS in lib/site-data.ts.
+export const dynamic = "force-static";
+export const revalidate = 300;
+
+export async function generateStaticParams() {
+  return [];
+}
 
 /**
  * GET /{indexnow_key}.txt
@@ -18,9 +24,9 @@ export const runtime = "edge";
  */
 export async function GET(
   _req: Request,
-  { params }: { params: Promise<{ slug: string }> }
+  { params }: { params: Promise<{ host: string; slug: string }> }
 ) {
-  const { slug } = await params;
+  const { host, slug } = await params;
 
   // Only handle *.txt requests
   if (!slug.endsWith(".txt")) {
@@ -32,8 +38,7 @@ export async function GET(
     return new Response("Not found", { status: 404 });
   }
 
-  const host = (await headers()).get("x-resolved-host");
-  const resolved = await resolveHost(host);
+  const resolved = await getSiteBundle(host);
 
   if (!resolved) {
     return new Response("Not found", { status: 404 });

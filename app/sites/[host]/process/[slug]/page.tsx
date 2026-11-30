@@ -1,30 +1,28 @@
-import { headers } from "next/headers";
 import { notFound, permanentRedirect } from "next/navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { resolveHost, canonicalHost } from "@/lib/resolve-host";
-import { getProfile, getSiteCopy, getPositioning, listAreas } from "@/lib/queries";
+import { canonicalHost } from "@/lib/resolve-host";
+import { getSiteBundle } from "@/lib/site-data";
 import { formatPhoneUs, publicEmail } from "@/lib/utils";
 import { agentEntitySchema, positioningSchema } from "@/lib/entity";
 import { processSlug, processPath, processFaqs } from "@/lib/positioning";
 
-export const runtime = "edge";
+type Props = { params: Promise<{ host: string; slug: string }> };
+
+export async function generateStaticParams() {
+  return [];
+}
 
 // The specialty page: the agent's named process, written from their
 // worksheet. This is the page an answer engine should cite when someone
 // asks for a specialist of this kind. Everything on it is the agent's own
 // words from the worksheet; nothing is generated.
 
-export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
-  const { slug } = await params;
-  const host = (await headers()).get("x-resolved-host");
-  const resolved = await resolveHost(host);
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { host, slug } = await params;
+  const resolved = await getSiteBundle(host);
   if (!resolved) return {};
-  const [positioning, profile, copy] = await Promise.all([
-    getPositioning(resolved.clientId),
-    getProfile(resolved.clientId),
-    getSiteCopy(resolved.clientId),
-  ]);
+  const { positioning, profile, copy } = resolved;
   if (!positioning || processSlug(positioning) !== slug) return {};
   const agentName = resolved.site.agent_display_name || profile?.business_name || "Agent";
   const name = positioning.process_name?.trim() || "How I work";
@@ -40,18 +38,12 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   };
 }
 
-export default async function ProcessPage({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
-  const host = (await headers()).get("x-resolved-host");
-  const resolved = await resolveHost(host);
+export default async function ProcessPage({ params }: Props) {
+  const { host, slug } = await params;
+  const resolved = await getSiteBundle(host);
   if (!resolved) notFound();
 
-  const [positioning, profile, copy, areas] = await Promise.all([
-    getPositioning(resolved.clientId),
-    getProfile(resolved.clientId),
-    getSiteCopy(resolved.clientId),
-    listAreas(resolved.clientId),
-  ]);
+  const { positioning, profile, copy, areas } = resolved;
   if (!positioning || !profile) notFound();
   const canonicalSlug = processSlug(positioning);
   if (!canonicalSlug) notFound();

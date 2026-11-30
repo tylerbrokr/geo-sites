@@ -1,27 +1,35 @@
 import "@/styles/globals.css";
 import type { Metadata } from "next";
 import type { CSSProperties, ReactNode } from "react";
-import { headers } from "next/headers";
-import { resolveHost } from "@/lib/resolve-host";
-import { getPlatformSetting, getProfile, getSiteCopy, listAreas, listPosts, getPositioning } from "@/lib/queries";
+import { getSiteBundle } from "@/lib/site-data";
 import { processPath } from "@/lib/positioning";
 import { readableForeground, readableOnWhite } from "@/lib/utils";
 import SiteHeader from "@/app/components/SiteHeader";
 import SiteFooter from "@/app/components/SiteFooter";
 
-export const runtime = "edge";
-export const revalidate = 3600;
+// Every site page is generated on its first visit and then served from
+// cache. middleware.ts rewrites each request to /sites/<host>/<path>, so the
+// host is a route param here and nothing reads request headers.
+//
+// 300 seconds: geo-production's purge (POST /api/revalidate) refreshes a
+// site straight away when it reaches us, but several edits don't send one
+// yet. Five minutes keeps those edits from looking lost while a cached page
+// still answers almost every visit. Keep equal to SITE_REVALIDATE_SECONDS.
+export const revalidate = 300;
 
-export async function generateMetadata(): Promise<Metadata> {
-  const host = (await headers()).get("x-resolved-host");
-  const resolved = await resolveHost(host);
+// No hosts are built ahead of time; each one is generated on first visit.
+export async function generateStaticParams() {
+  return [];
+}
+
+type LayoutProps = { children: ReactNode; params: Promise<{ host: string }> };
+
+export async function generateMetadata({ params }: Omit<LayoutProps, "children">): Promise<Metadata> {
+  const { host } = await params;
+  const resolved = await getSiteBundle(host);
   if (!resolved) return { title: "Site not found" };
 
-  const [profile, copy, bingCode] = await Promise.all([
-    getProfile(resolved.clientId),
-    getSiteCopy(resolved.clientId),
-    getPlatformSetting("bing_site_verification"),
-  ]);
+  const { profile, copy, bingCode } = resolved;
 
   // Search engine ownership proofs. Google issues one token per site (stored
   // on the site row by register-search-engines); Bing uses one code for the
@@ -51,9 +59,9 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default async function RootLayout({ children }: { children: ReactNode }) {
-  const host = (await headers()).get("x-resolved-host");
-  const resolved = await resolveHost(host);
+export default async function RootLayout({ children, params }: LayoutProps) {
+  const { host } = await params;
+  const resolved = await getSiteBundle(host);
 
   let brandPrimary = "#1a1a1a";
   // Accent and primary are printed as text on the white page (labels, the
@@ -62,19 +70,13 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   let brandAccent = readableOnWhite("#c9a96e");
   let brandOnPrimary = "#fff";
 
-  let profile = null;
-  let areas: Awaited<ReturnType<typeof listAreas>> = [];
-  let recentPosts: Awaited<ReturnType<typeof listPosts>> = [];
+  const profile = resolved?.profile ?? null;
+  const areas = resolved?.areas ?? [];
+  const recentPosts = resolved?.posts.slice(0, 5) ?? [];
   let processLink: { href: string; label: string } | null = null;
 
   if (resolved) {
-    let positioning: Awaited<ReturnType<typeof getPositioning>> = null;
-    [profile, areas, recentPosts, positioning] = await Promise.all([
-      getProfile(resolved.clientId),
-      listAreas(resolved.clientId),
-      listPosts(resolved.clientId, 5),
-      getPositioning(resolved.clientId),
-    ]);
+    const positioning = resolved.positioning;
     const href = processPath(positioning);
     if (href && positioning?.process_name) processLink = { href, label: positioning.process_name.trim() };
     if (profile?.primary_color) {

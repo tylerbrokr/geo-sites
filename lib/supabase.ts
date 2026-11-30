@@ -11,3 +11,24 @@ export const supabasePublic = () =>
       global: { headers: { "x-client-info": "geo-sites" } },
     }
   );
+
+/**
+ * Pages are cached (ISR), so a query that failed because Supabase was briefly
+ * unreachable must not be cached as "no data": that would turn a live site
+ * into a 404 until the next refresh. A connection or timeout error throws
+ * instead. Next then keeps serving the last good page (or returns an error
+ * for this one request) and tries again on the next visit.
+ *
+ * Everything else (a missing view or column, no row) still comes back as
+ * empty, exactly as before, so a site never fails to render over it.
+ */
+export function failIfTransient(error: { code?: string; message?: string } | null | undefined): void {
+  if (!error) return;
+  const code = error.code ?? "";
+  // No code: the request never reached the database (network failure, or a
+  // non-JSON 5xx from the gateway). 08 connection, 53 resources, 57 timeout
+  // or shutdown, 58 system error. PGRST000-003: PostgREST can't reach Postgres.
+  if (!code || /^(08|53|57|58)/.test(code) || /^PGRST00[0-3]$/.test(code)) {
+    throw new Error(`Supabase unavailable: ${code || "no code"} ${error.message ?? ""}`.trim());
+  }
+}

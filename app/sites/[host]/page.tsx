@@ -1,23 +1,19 @@
-import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { resolveHost, canonicalHost } from "@/lib/resolve-host";
-import { getProfile, getMarket, listPosts, getSiteCopy, listAreas, getPositioning } from "@/lib/queries";
+import { canonicalHost } from "@/lib/resolve-host";
+import { getSiteBundle } from "@/lib/site-data";
 import { formatPhoneUs, publicEmail } from "@/lib/utils";
 import { agentEntitySchema, positioningSchema } from "@/lib/entity";
 import { ProcessSection } from "@/app/components/ProcessSection";
 
-export const runtime = "edge";
+type Props = { params: Promise<{ host: string }> };
 
-export async function generateMetadata(): Promise<Metadata> {
-  const host = (await headers()).get("x-resolved-host");
-  const resolved = await resolveHost(host);
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { host } = await params;
+  const resolved = await getSiteBundle(host);
   if (!resolved) return {};
-  const [copy, profile] = await Promise.all([
-    getSiteCopy(resolved.clientId),
-    getProfile(resolved.clientId),
-  ]);
+  const { copy, profile } = resolved;
   const hostname = canonicalHost(resolved.site);
   const canonical = "https://" + hostname + "/";
   const ogImage = copy?.og_image_url || profile?.headshot_url || profile?.logo_url || undefined;
@@ -36,19 +32,13 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default async function HomePage() {
-  const host = (await headers()).get("x-resolved-host");
-  const resolved = await resolveHost(host);
+export default async function HomePage({ params }: Props) {
+  const { host } = await params;
+  const resolved = await getSiteBundle(host);
   if (!resolved) notFound();
 
-  const [profile, market, posts, copy, areas, positioning] = await Promise.all([
-    getProfile(resolved.clientId),
-    getMarket(resolved.clientId),
-    listPosts(resolved.clientId, 4),
-    getSiteCopy(resolved.clientId),
-    listAreas(resolved.clientId),
-    getPositioning(resolved.clientId),
-  ]);
+  const { profile, market, copy, areas, positioning } = resolved;
+  const posts = resolved.posts.slice(0, 4);
   if (!profile) notFound();
 
   const agentName = resolved.site.agent_display_name || profile.business_name || profile.brokerage;

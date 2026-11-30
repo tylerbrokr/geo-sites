@@ -1,23 +1,19 @@
-import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { resolveHost, canonicalHost } from "@/lib/resolve-host";
-import { getProfile, getSiteCopy, listAreas, getPositioning } from "@/lib/queries";
+import { canonicalHost } from "@/lib/resolve-host";
+import { getSiteBundle } from "@/lib/site-data";
 import { formatPhoneUs, formatExperience, publicEmail } from "@/lib/utils";
 import { agentEntitySchema, profileLinks, positioningSchema } from "@/lib/entity";
 import { ProcessSection } from "@/app/components/ProcessSection";
 
-export const runtime = "edge";
+type Props = { params: Promise<{ host: string }> };
 
-export async function generateMetadata(): Promise<Metadata> {
-  const host = (await headers()).get("x-resolved-host");
-  const resolved = await resolveHost(host);
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { host } = await params;
+  const resolved = await getSiteBundle(host);
   if (!resolved) return {};
-  const [profile, copy] = await Promise.all([
-    getProfile(resolved.clientId),
-    getSiteCopy(resolved.clientId),
-  ]);
+  const { profile, copy } = resolved;
   const agentName =
     resolved.site.agent_display_name ||
     profile?.business_name ||
@@ -40,17 +36,12 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default async function AboutPage() {
-  const host = (await headers()).get("x-resolved-host");
-  const resolved = await resolveHost(host);
+export default async function AboutPage({ params }: Props) {
+  const { host } = await params;
+  const resolved = await getSiteBundle(host);
   if (!resolved) notFound();
 
-  const [profile, copy, areas, positioning] = await Promise.all([
-    getProfile(resolved.clientId),
-    getSiteCopy(resolved.clientId),
-    listAreas(resolved.clientId),
-    getPositioning(resolved.clientId),
-  ]);
+  const { profile, copy, areas, positioning } = resolved;
   if (!profile) notFound();
 
   const agentName =

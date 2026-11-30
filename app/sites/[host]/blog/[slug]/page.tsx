@@ -1,26 +1,23 @@
-import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { resolveHost, canonicalHost } from "@/lib/resolve-host";
-import { getPost, getProfile, getSiteCopy, listAreas } from "@/lib/queries";
+import { canonicalHost } from "@/lib/resolve-host";
+import { getCachedPost, getSiteBundle } from "@/lib/site-data";
 import { stripMarkdown, linkAreasInMarkdown } from "@/lib/utils";
 import { PostBody } from "@/app/components/PostBody";
 
-export const runtime = "edge";
+type Props = { params: Promise<{ host: string; slug: string }> };
 
-type Props = { params: Promise<{ slug: string }> };
+export async function generateStaticParams() {
+  return [];
+}
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { slug } = await params;
-  const host = (await headers()).get("x-resolved-host");
-  const resolved = await resolveHost(host);
+  const { host, slug } = await params;
+  const resolved = await getSiteBundle(host);
   if (!resolved) return {};
 
-  const [post, profile, copy] = await Promise.all([
-    getPost(resolved.clientId, slug),
-    getProfile(resolved.clientId),
-    getSiteCopy(resolved.clientId),
-  ]);
+  const { profile, copy } = resolved;
+  const post = await getCachedPost(host, resolved.clientId, slug);
   if (!post) return {};
 
   const canonical = "https://" + canonicalHost(resolved.site) + "/blog/" + post.slug;
@@ -46,16 +43,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function PostPage({ params }: Props) {
-  const { slug } = await params;
-  const host = (await headers()).get("x-resolved-host");
-  const resolved = await resolveHost(host);
+  const { host, slug } = await params;
+  const resolved = await getSiteBundle(host);
   if (!resolved) notFound();
 
-  const [post, profile, areas] = await Promise.all([
-    getPost(resolved.clientId, slug),
-    getProfile(resolved.clientId),
-    listAreas(resolved.clientId),
-  ]);
+  const { profile, areas } = resolved;
+  const post = await getCachedPost(host, resolved.clientId, slug);
   if (!post) notFound();
 
   const agentName =

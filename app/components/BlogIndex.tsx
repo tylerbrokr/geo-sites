@@ -1,25 +1,19 @@
-import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { resolveHost, canonicalHost } from "@/lib/resolve-host";
-import { getProfile, getMarket, getSiteCopy } from "@/lib/queries";
-import { supabasePublic } from "@/lib/supabase";
+import { canonicalHost } from "@/lib/resolve-host";
+import { getCachedPostsPage, getSiteBundle } from "@/lib/site-data";
 
-export const runtime = "edge";
+// The blog index, shared by /blog (page 1) and /blog?page=N. middleware.ts
+// sends ?page=2 and up to app/sites/[host]/blog-page/[n] so every page can
+// be cached without reading the query string.
 
 const PAGE_SIZE = 20;
 
-type Props = { searchParams: Promise<{ page?: string }> };
-
-export async function generateMetadata(): Promise<Metadata> {
-  const host = (await headers()).get("x-resolved-host");
-  const resolved = await resolveHost(host);
+export async function blogIndexMetadata(host: string): Promise<Metadata> {
+  const resolved = await getSiteBundle(host);
   if (!resolved) return {};
-  const [profile, market] = await Promise.all([
-    getProfile(resolved.clientId),
-    getMarket(resolved.clientId),
-  ]);
+  const { profile, market } = resolved;
   const agentName =
     resolved.site.agent_display_name || profile?.business_name || profile?.brokerage || "";
   const canonical = "https://" + canonicalHost(resolved.site) + "/blog";
@@ -33,35 +27,23 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default async function BlogIndexPage({ searchParams }: Props) {
-  const { page: pageParam } = await searchParams;
-  const page = Math.max(1, parseInt(pageParam ?? "1", 10));
+export async function BlogIndex({ host, page }: { host: string; page: number }) {
   const from = (page - 1) * PAGE_SIZE;
   const to = from + PAGE_SIZE - 1;
 
-  const host = (await headers()).get("x-resolved-host");
-  const resolved = await resolveHost(host);
+  const resolved = await getSiteBundle(host);
   if (!resolved) notFound();
 
-  const [profile, copy] = await Promise.all([
-    getProfile(resolved.clientId),
-    getSiteCopy(resolved.clientId),
-  ]);
+  const { profile, copy } = resolved;
   if (!profile) notFound();
 
   const agentName =
     resolved.site.agent_display_name || profile.business_name || profile.brokerage;
   const hostname = canonicalHost(resolved.site);
 
-  const { data: posts, count } = await supabasePublic()
-    .from("posts")
-    .select("id, slug, title, excerpt, cover_image_url, published_at, tag", { count: "exact" })
-    .eq("client_id", resolved.clientId)
-    .eq("status", "published")
-    .order("published_at", { ascending: false })
-    .range(from, to);
+  const { posts, count } = await getCachedPostsPage(host, resolved.clientId, from, to);
 
-  const totalCount = count ?? 0;
+  const totalCount = count;
   const hasPrev = page > 1;
   const hasNext = from + (posts?.length ?? 0) < totalCount;
 

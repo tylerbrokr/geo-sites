@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { PublicClientSite, PublicClientProfile, PublicClientArea, PublicPost } from "@/types/db";
+import type { PublicClientSite, PublicClientProfile, PublicClientArea, PostSummary } from "@/types/db";
 import { formatPhoneUs, publicEmail } from "@/lib/utils";
 import { profileLinks } from "@/lib/entity";
 
@@ -7,7 +7,7 @@ type Props = {
   site: PublicClientSite;
   profile: PublicClientProfile | null;
   areas: PublicClientArea[];
-  recentPosts: PublicPost[];
+  recentPosts: PostSummary[];
 };
 
 export default function SiteFooter({ site, profile, areas, recentPosts }: Props) {
