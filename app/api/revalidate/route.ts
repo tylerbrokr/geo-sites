@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { revalidatePath, revalidateTag } from "next/cache";
+import { revalidateTag } from "next/cache";
 import { resolveHost, canonicalHost } from "@/lib/resolve-host";
 import { hostTag } from "@/lib/site-data";
 import { siteHostsToPurge } from "@/lib/purge-hosts";
@@ -55,9 +55,10 @@ export async function POST(req: NextRequest) {
   }
   const hosts = siteHostsToPurge(hostname, site, site ? canonicalHost(site) : null);
 
+  // Every cached query is tagged host:<host>, and a page built from them
+  // carries the same tag, so this clears the data and the pages together.
   for (const h of hosts) {
     revalidateTag(hostTag(h));
-    revalidatePath(`/sites/${h}`, "layout");
   }
 
   return NextResponse.json({ ok: true, revalidated: paths, hosts });

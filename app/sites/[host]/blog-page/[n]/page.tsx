@@ -3,8 +3,8 @@ import { notFound } from "next/navigation";
 import { BlogIndex, blogIndexMetadata } from "@/app/components/BlogIndex";
 
 // /blog?page=N for N >= 2. Visitors never see this address: middleware.ts
-// rewrites /blog?page=N here, and sends a direct request for /blog-page/...
-// to /blog-page/0, which is a 404.
+// rewrites /blog?page=N here and answers a direct request for /blog-page/...
+// with a 404.
 
 type Props = { params: Promise<{ host: string; n: string }> };
 

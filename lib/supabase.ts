@@ -16,8 +16,12 @@ export const supabasePublic = () =>
  * Pages are cached (ISR), so a query that failed because Supabase was briefly
  * unreachable must not be cached as "no data": that would turn a live site
  * into a 404 until the next refresh. A connection or timeout error throws
- * instead. Next then keeps serving the last good page (or returns an error
- * for this one request) and tries again on the next visit.
+ * instead, after supabase-js's own three retries. If it still fails: during a
+ * timed refresh Next keeps serving the last good page; right after a purge,
+ * or for a page never cached, this one request gets the "briefly
+ * unavailable" error page (pages/500.tsx; app/global-error.tsx and
+ * app/sites/[host]/error.tsx cover errors during in-page navigation).
+ * Nothing bad is cached, and the next visit tries again.
  *
  * Everything else (a missing view or column, no row) still comes back as
  * empty, exactly as before, so a site never fails to render over it.

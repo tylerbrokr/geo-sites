@@ -6,7 +6,7 @@ import { getCachedPostsPage, getSiteBundle } from "@/lib/site-data";
 
 // The blog index, shared by /blog (page 1) and /blog?page=N. middleware.ts
 // sends ?page=2 and up to app/sites/[host]/blog-page/[n] so every page can
-// be cached without reading the query string.
+// be cached without reading the query string. Pages past the last one 404.
 
 const PAGE_SIZE = 20;
 
@@ -44,6 +44,8 @@ export async function BlogIndex({ host, page }: { host: string; page: number }) 
   const { posts, count } = await getCachedPostsPage(host, resolved.clientId, from, to);
 
   const totalCount = count;
+  // Past the last page there is nothing to show: a 404, not an empty page.
+  if (page > 1 && from >= totalCount) notFound();
   const hasPrev = page > 1;
   const hasNext = from + (posts?.length ?? 0) < totalCount;
 

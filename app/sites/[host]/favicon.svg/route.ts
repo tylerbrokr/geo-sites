@@ -1,14 +1,11 @@
 import { getSiteBundle } from "@/lib/site-data";
 import { initials, readableOnWhite, readableForeground } from "@/lib/utils";
 
-// Cached like the pages (see app/sites/[host]/layout.tsx). Keep equal to
-// SITE_REVALIDATE_SECONDS in lib/site-data.ts.
-export const dynamic = "force-static";
-export const revalidate = 300;
-
-export async function generateStaticParams() {
-  return [];
-}
+// Runs on each request but reads the cached site data (lib/site-data.ts), so
+// it makes no database calls when warm. Not cached as a whole response like
+// the pages: Next 15 doesn't clear a cached route handler when its tag is
+// purged, so a purge would leave this file stale for up to five minutes.
+export const dynamic = "force-dynamic";
 
 // The browser-tab icon: the agent's initials on their brand color. Generated
 // per site so every agent gets their own icon with no upload step.

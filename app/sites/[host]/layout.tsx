@@ -13,8 +13,10 @@ import SiteFooter from "@/app/components/SiteFooter";
 //
 // 300 seconds: geo-production's purge (POST /api/revalidate) refreshes a
 // site straight away when it reaches us, but several edits don't send one
-// yet. Five minutes keeps those edits from looking lost while a cached page
-// still answers almost every visit. Keep equal to SITE_REVALIDATE_SECONDS.
+// yet. A page is rebuilt at most every five minutes from data at most 60
+// seconds old (DATA_REVALIDATE_SECONDS in lib/site-data.ts), so those edits
+// show within about six minutes while a cached page answers almost every
+// visit.
 export const revalidate = 300;
 
 // No hosts are built ahead of time; each one is generated on first visit.

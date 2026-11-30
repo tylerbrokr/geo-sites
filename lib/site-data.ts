@@ -31,17 +31,16 @@ import type {
  * them:
  *  - /api/revalidate, which geo-production calls when something changes,
  *    clears every cached page and query for that site's hosts (by tag).
- *  - A time limit (SITE_REVALIDATE_SECONDS) as a safety net for changes
- *    that don't call /api/revalidate.
+ *  - Time limits, as a safety net for changes that don't call it: a page
+ *    is rebuilt after 300 seconds (the `revalidate` literal in
+ *    app/sites/[host]/layout.tsx), and the data it is
+ *    rebuilt from is at most DATA_REVALIDATE_SECONDS old. So an un-purged
+ *    edit shows within about six minutes.
  *
  * Every cached query is tagged with the host it was read for, so a purge
  * for one site never touches another site's cache.
- *
- * Keep SITE_REVALIDATE_SECONDS equal to the `revalidate` literal in
- * app/sites/[host]/layout.tsx and the route handlers (Next requires a
- * literal there).
  */
-export const SITE_REVALIDATE_SECONDS = 300;
+export const DATA_REVALIDATE_SECONDS = 60;
 
 export const hostTag = (host: string) => `host:${host}`;
 
@@ -61,9 +60,14 @@ export type SiteBundle = {
   bingCode: string | null;
 };
 
+// Retries: supabase-js (2.110, see package-lock.json) already retries a read
+// that failed to connect, or got a 503/520, three times (1 s, 2 s, 4 s
+// apart) before giving up, so a short blip is ridden out without adding a
+// second retry loop here. Only then does failIfTransient throw.
+
 function cached<A extends unknown[], R>(host: string, key: string, fn: (...args: A) => Promise<R>) {
   return unstable_cache(fn, [key, host], {
-    revalidate: SITE_REVALIDATE_SECONDS,
+    revalidate: DATA_REVALIDATE_SECONDS,
     tags: [hostTag(host)],
   });
 }

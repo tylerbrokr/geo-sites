@@ -1,14 +1,11 @@
 import { canonicalHost } from "@/lib/resolve-host";
 import { getSiteBundle } from "@/lib/site-data";
 
-// Cached like the pages (see app/sites/[host]/layout.tsx). Keep equal to
-// SITE_REVALIDATE_SECONDS in lib/site-data.ts.
-export const dynamic = "force-static";
-export const revalidate = 300;
-
-export async function generateStaticParams() {
-  return [];
-}
+// Runs on each request but reads the cached site data (lib/site-data.ts), so
+// it makes no database calls when warm. Not cached as a whole response like
+// the pages: Next 15 doesn't clear a cached route handler when its tag is
+// purged, so a purge would leave this file stale for up to five minutes.
+export const dynamic = "force-dynamic";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ host: string }> }) {
   // Fall back to the request host so the Sitemap line always names THIS
