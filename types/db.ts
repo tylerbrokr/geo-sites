@@ -67,6 +67,8 @@ export type PublicPost = {
   updated_at?: string | null;
 };
 
+export type PostSummary = Omit<PublicPost, "body">;
+
 // Phase 2: AI-generated copy exposed via public_site_copy view.
 export type SiteCopy = {
   client_id: string;

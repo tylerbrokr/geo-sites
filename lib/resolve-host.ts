@@ -1,4 +1,4 @@
-import { supabasePublic } from "./supabase";
+import { supabasePublic, failIfTransient } from "./supabase";
 import type { PublicClientSite } from "@/types/db";
 
 const PARENT = (process.env.NEXT_PUBLIC_SITES_PARENT_DOMAIN || "sites.geoemployee.com").toLowerCase();
@@ -31,21 +31,23 @@ export async function resolveHost(rawHost: string | null): Promise<{
     const sub = host.slice(0, -1 - PARENT.length);
     if (!sub) return null;
 
-    const { data } = await sb
+    const { data, error } = await sb
       .from("public_client_site")
       .select("*")
       .eq("subdomain", sub)
       .maybeSingle<PublicClientSite>();
+    failIfTransient(error);
 
     return data ? { clientId: data.client_id, site: data } : null;
   }
 
   // Custom domain
-  const { data } = await sb
+  const { data, error } = await sb
     .from("public_client_site")
     .select("*")
     .eq("custom_domain", host)
     .maybeSingle<PublicClientSite>();
+  failIfTransient(error);
 
   return data ? { clientId: data.client_id, site: data } : null;
 }

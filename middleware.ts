@@ -1,25 +1,32 @@
 import { NextFetchEvent, NextRequest, NextResponse } from "next/server";
 import { classifyVisit } from "./lib/visit-log";
+import { sitePath, VALID_HOST } from "./lib/site-path";
+import { isKnownHost } from "./lib/known-hosts";
 
 const PARENT = (process.env.NEXT_PUBLIC_SITES_PARENT_DOMAIN || "sites.geoemployee.com").toLowerCase();
 
 /**
- * Edge middleware. Two jobs:
+ * Edge middleware:
  *
  * 1. www-first canonicalization for custom domains. Apex (`example.com`) 301s
  *    to `www.example.com`. Subdomains on the parent are left alone.
  *
- * 2. Pass the resolved host to the app via `x-resolved-host` so layouts and
- *    pages can read it without re-parsing. Actual client_id resolution happens
- *    inside Server Components via lib/resolve-host.ts (so we hit Supabase
- *    once per request through Next's data cache, not twice).
+ * 2. Rewrite every request to /sites/<host><path> (app/sites/[host]/...), so
+ *    the host is part of the route and each page can be generated once and
+ *    served from cache. Visitors keep their own address; /sites never shows.
+ *    Because EVERY request is rewritten, a visitor asking for /sites/<other
+ *    host>/... directly lands on /sites/<their host>/sites/... and gets a
+ *    404: one site can never be served on another site's host.
+ *    Hosts that aren't a live site get a plain 404 here without rendering.
+ *    Addresses no page can match go to the site's 404 page, which is never
+ *    cached. Either way junk requests never fill the page cache.
  *
  * 3. Proof log. A request from an AI crawler, a search crawler, or a person
  *    an AI assistant or search engine sent here is recorded in site_visits
  *    (host, path, kind, agent only; no IP, no raw user agent). Fire and
  *    forget: the response never waits on it.
  */
-export function middleware(req: NextRequest, event: NextFetchEvent) {
+export async function middleware(req: NextRequest, event: NextFetchEvent) {
   const url = req.nextUrl;
   const host = (req.headers.get("x-forwarded-host") || req.headers.get("host") || "").split(":")[0].toLowerCase();
 
@@ -32,7 +39,7 @@ export function middleware(req: NextRequest, event: NextFetchEvent) {
   // Skip Next internals + the revalidate webhook.
   if (
     url.pathname.startsWith("/_next") ||
-    url.pathname.startsWith("/api/revalidate")
+    url.pathname === "/api/revalidate"
   ) {
     return NextResponse.next();
   }
@@ -57,9 +64,18 @@ export function middleware(req: NextRequest, event: NextFetchEvent) {
     );
   }
 
-  const requestHeaders = new Headers(req.headers);
-  requestHeaders.set("x-resolved-host", host);
-  const res = NextResponse.next({ request: { headers: requestHeaders } });
+  // A host that isn't a live site: plain 404, nothing rendered.
+  if (!VALID_HOST.test(host) || !(await isKnownHost(host, (p) => event.waitUntil(p)))) {
+    return new NextResponse("Not found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+  }
+
+  // An address no page can match: the site's own 404 page, rendered fresh
+  // and never cached (app/sites/[host]/missing).
+  const path = sitePath(host, url.pathname, url.searchParams.get("page")) ?? `/sites/${host}/missing`;
+
+  const target = req.nextUrl.clone();
+  target.pathname = path;
+  const res = NextResponse.rewrite(target);
   res.headers.set("x-resolved-host", host);
   return res;
 }
