@@ -1,0 +1,8 @@
+# Used when Orca creates a worktree for this repo, if setup is approved and turned on.
+# An agent started with the worktree waits for setup to succeed.
+# If it fails, fix the cause and run both commands again in the worktree.
+scripts:
+  setup: |
+    npm ci --no-audit --no-fund
+    node scripts/local-env.mjs --init
+setupAgentStartupPolicy: wait-for-setup

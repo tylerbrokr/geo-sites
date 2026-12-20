@@ -11,18 +11,13 @@ Multi-tenant blog hosting for The Inner Cirql GEO product. One Next.js 14 deploy
 ## Local setup
 
 ```bash
-cp .env.example .env.local
-# Edit REVALIDATE_SECRET. The Supabase URL + anon key are pre-filled.
-
-npm install
-npm run dev
+npm ci
+node scripts/local-env.mjs --init   # writes a .env.local for this machine, or keeps yours
+npm run typecheck
+npm run build
 ```
 
-To test a tenant locally, edit `/etc/hosts`:
-```
-127.0.0.1   demo.sites.geoemployee.com
-```
-Then visit `http://demo.sites.geoemployee.com:3000`.
+`npm run dev` refuses to start if the Supabase address is not on this machine, because a local run can record site visits in whatever database it uses. Agent pages only load if you have a local Supabase with the GEO tables and an invented test site, and you replace the placeholder key in `.env.local` with that local project's public key. Use a made-up host such as `demo.sites.localhost:3000`, never a real agent's domain.
 
 ## Deploy: Cloudflare Pages
 
