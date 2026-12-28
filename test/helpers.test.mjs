@@ -5,6 +5,7 @@ import { sitePath, hostKey } from "../lib/site-path.ts";
 
 process.env.NEXT_PUBLIC_SITES_PARENT_DOMAIN = "mygeosite.com";
 const { siteHostsToPurge } = await import("../lib/purge-hosts.ts");
+const { canonicalHost } = await import("../lib/canonical-host.ts");
 
 test("sitePath serves real pages from /sites/<host>", () => {
   const h = "a.mygeosite.com";
@@ -47,4 +48,15 @@ test("siteHostsToPurge covers every host of the site", () => {
   );
   assert.deepEqual(siteHostsToPurge("old.mygeosite.com", null, null), ["old.mygeosite.com", "www.old.mygeosite.com"]);
   assert.deepEqual(siteHostsToPurge("https://x.com/path", null, null), ["x.com", "www.x.com"]);
+});
+
+test("canonicalHost uses a custom domain only once it is connected", () => {
+  const site = { subdomain: "jo", custom_domain: "example.com" };
+  assert.equal(canonicalHost({ ...site, dns_verified: true }), "www.example.com");
+  assert.equal(canonicalHost({ ...site, dns_verified: false }), "jo.mygeosite.com");
+  assert.equal(canonicalHost(site), "www.example.com", "an older view");
+  assert.equal(canonicalHost({ subdomain: null, custom_domain: "example.com", dns_verified: false }), "www.example.com");
+  assert.equal(canonicalHost({ subdomain: "jo", custom_domain: null, dns_verified: false }), "jo.mygeosite.com");
+  assert.equal(canonicalHost({ subdomain: "jo", custom_domain: "homes.example.com", dns_verified: true }), "homes.example.com");
+  assert.equal(canonicalHost({ subdomain: "jo", custom_domain: "www.example.com", dns_verified: true }), "www.example.com");
 });
