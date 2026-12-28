@@ -57,4 +57,6 @@ test("canonicalHost uses a custom domain only once it is connected", () => {
   assert.equal(canonicalHost(site), "www.example.com", "an older view");
   assert.equal(canonicalHost({ subdomain: null, custom_domain: "example.com", dns_verified: false }), "www.example.com");
   assert.equal(canonicalHost({ subdomain: "jo", custom_domain: null, dns_verified: false }), "jo.mygeosite.com");
+  assert.equal(canonicalHost({ subdomain: "jo", custom_domain: "homes.example.com", dns_verified: true }), "homes.example.com");
+  assert.equal(canonicalHost({ subdomain: "jo", custom_domain: "www.example.com", dns_verified: true }), "www.example.com");
 });
