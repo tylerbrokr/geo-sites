@@ -41,6 +41,8 @@ export type PublicClientSite = {
   indexnow_key: string | null;
   // Google Site Verification META token, issued per site by register-search-engines.
   google_verification_token?: string | null;
+  // Whether custom_domain is connected. Missing until the view has it.
+  dns_verified?: boolean | null;
 };
 
 export type PublicClientMarket = {

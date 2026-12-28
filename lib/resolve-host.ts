@@ -1,6 +1,8 @@
 import { supabasePublic, failIfTransient } from "./supabase";
 import type { PublicClientSite } from "@/types/db";
 
+export { canonicalHost } from "./canonical-host";
+
 const PARENT = (process.env.NEXT_PUBLIC_SITES_PARENT_DOMAIN || "sites.geoemployee.com").toLowerCase();
 
 /**
@@ -12,8 +14,9 @@ const PARENT = (process.env.NEXT_PUBLIC_SITES_PARENT_DOMAIN || "sites.geoemploye
  *     pull the leftmost label as the subdomain and look it up in public_client_site.
  *  3. Otherwise treat the full host as a custom_domain lookup.
  *
- * The view (public_client_site) already filters to dns_verified = true rows,
- * so anything we return is a live, hosted site.
+ * The view (public_client_site) holds sites with a subdomain or a connected
+ * custom domain. A custom domain in it may not be connected (dns_verified):
+ * it still finds its site, but isn't the main address (canonicalHost).
  */
 export async function resolveHost(rawHost: string | null): Promise<{
   clientId: string;
@@ -50,14 +53,4 @@ export async function resolveHost(rawHost: string | null): Promise<{
   failIfTransient(error);
 
   return data ? { clientId: data.client_id, site: data } : null;
-}
-
-/**
- * Compute the canonical host for a given site (www-first).
- * Used for <link rel="canonical"> and 301 redirects from the apex.
- */
-export function canonicalHost(site: PublicClientSite): string {
-  if (site.custom_domain) return `www.${site.custom_domain}`;
-  if (site.subdomain) return `${site.subdomain}.${PARENT}`;
-  return PARENT;
 }
